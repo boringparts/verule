@@ -43,7 +43,8 @@ async function verifyNode24SdkAndCliRuntime(
   host: PreparedAcceptanceHost,
   expectedReport: CheckReport,
 ): Promise<void> {
-  const probeConfigPath = "packages/app/verule.node24-probe.config.ts";
+  // Keep the probe config outside the neutral project's packages/**/*.ts scope.
+  const probeConfigPath = "verule.node24-probe.config.ts";
   host.writeText(
     "node24-sdk-probe.ts",
     `import assert from "node:assert/strict";
