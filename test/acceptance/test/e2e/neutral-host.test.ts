@@ -43,11 +43,13 @@ async function verifyNode24SdkAndCliRuntime(
   host: PreparedAcceptanceHost,
   expectedReport: CheckReport,
 ): Promise<void> {
+  const probeConfigPath = "packages/app/verule.node24-probe.config.ts";
   host.writeText(
     "node24-sdk-probe.ts",
     `import assert from "node:assert/strict";
 import { openSession, runCheck } from "@boringparts/verule";
 import config from "./packages/app/verule.config.ts";
+import probeConfig from "./${probeConfigPath}";
 
 assert.equal(process.versions.node, ${JSON.stringify(EXPECTED_ACCEPTANCE_NODE_VERSION)});
 const checkReport = await runCheck({ cwd: process.cwd(), config });
@@ -58,28 +60,17 @@ try {
 } finally {
   await session.close();
 }
+const moduleReport = await runCheck({ cwd: process.cwd(), config: probeConfig });
 process.stdout.write(
   JSON.stringify({
     nodeVersion: process.versions.node,
     checkReport,
     sessionReport,
+    moduleReport,
   }),
 );
 `,
   );
-  const sdkProbe = await host.runNode(["node24-sdk-probe.ts"]);
-  assert.equal(sdkProbe.status, 0, sdkProbe.stderr);
-  assert.equal(sdkProbe.isolation?.controlProbeBlocked, true);
-  const sdkPayload = JSON.parse(sdkProbe.stdout) as {
-    readonly nodeVersion: string;
-    readonly checkReport: CheckReport;
-    readonly sessionReport: CheckReport;
-  };
-  assert.equal(sdkPayload.nodeVersion, EXPECTED_ACCEPTANCE_NODE_VERSION);
-  assert.deepEqual(sdkPayload.checkReport, expectedReport);
-  assert.deepEqual(sdkPayload.sessionReport, expectedReport);
-
-  const probeConfigPath = "packages/app/verule.node24-probe.config.ts";
   host.writeText(
     probeConfigPath,
     `import assert from "node:assert/strict";
@@ -91,18 +82,20 @@ const node24RuntimeRule = defineRule({
   id: "node24-runtime-probe",
   run: async (ctx) => {
     assert.equal(process.versions.node, ${JSON.stringify(EXPECTED_ACCEPTANCE_NODE_VERSION)});
-    const calls = await ctx.findSyntax({
-      files: ["packages/app/src/review.ts"],
-      kinds: ["CallExpression"],
+    const [dep] = await ctx.moduleDependencies({
+      files: ["${reviewPath}"],
+      kinds: ["import"],
     });
-    const firstCall = calls[0];
-    if (firstCall !== undefined) {
-      ctx.report({
-        at: firstCall.location,
-        message: \`node=\${process.versions.node}\`,
-        basis: [firstCall],
-      });
-    }
+    assert.equal(dep?.status, "resolved");
+    assert.equal(dep.specifier, "@verule/acceptance-host-data");
+    assert.equal(dep.targetFile, "packages/data/src/index.ts");
+    assert.equal(dep.bindings[0]?.importedName, "findProduct");
+    ctx.checkpoint("module-entry", dep, "pass");
+    ctx.report({
+      at: dep.location,
+      message: \`node=\${process.versions.node}\`,
+      basis: [dep],
+    });
   },
 });
 
@@ -113,12 +106,55 @@ export default defineConfig({
 `,
   );
 
+  const sdkProbe = await host.runNode(["node24-sdk-probe.ts"]);
+  assert.equal(sdkProbe.status, 0, sdkProbe.stderr);
+  assert.equal(sdkProbe.isolation?.controlProbeBlocked, true);
+  const sdkPayload = JSON.parse(sdkProbe.stdout) as {
+    readonly nodeVersion: string;
+    readonly checkReport: CheckReport;
+    readonly sessionReport: CheckReport;
+    readonly moduleReport: CheckReport;
+  };
+  assert.equal(sdkPayload.nodeVersion, EXPECTED_ACCEPTANCE_NODE_VERSION);
+  assert.deepEqual(sdkPayload.checkReport, expectedReport);
+  assert.deepEqual(sdkPayload.sessionReport, expectedReport);
+
   const cliCheck = await host.check({ config: probeConfigPath });
   assert.equal(cliCheck.status, 1, cliCheck.stderr);
   assert.equal(cliCheck.isolation?.controlProbeBlocked, true);
   assert.equal(
     cliCheck.report.diagnostics[0]?.message,
     `node=${EXPECTED_ACCEPTANCE_NODE_VERSION}`,
+  );
+
+  const [moduleDiagnostic] = cliCheck.report.diagnostics;
+  assert.equal(moduleDiagnostic?.at.file, reviewPath);
+  assert.equal(moduleDiagnostic.at.line, 1);
+  assert.ok(
+    moduleDiagnostic.evidence.some(
+      (item) => item.at?.file === "packages/data/src/index.ts",
+    ),
+    JSON.stringify(moduleDiagnostic.evidence),
+  );
+  assert.deepEqual(sdkPayload.moduleReport, cliCheck.report);
+
+  const explained = await host.check({
+    config: probeConfigPath,
+    rule: "node24-runtime-probe",
+    at: `${reviewPath}:1`,
+  });
+  assert.equal(explained.status, 1, explained.stderr);
+  assert.equal(explained.report.explanation?.status, "reported");
+  assert.ok(
+    explained.report.explanation?.queries.some(
+      (step) => step.op === "moduleDependencies" && step.matchedTarget,
+    ),
+  );
+  assert.ok(
+    explained.report.explanation?.checkpoints.some(
+      (checkpoint) =>
+        checkpoint.name === "module-entry" && checkpoint.outcome === "pass",
+    ),
   );
 
   const watch = await host.startWatch({ config: probeConfigPath });

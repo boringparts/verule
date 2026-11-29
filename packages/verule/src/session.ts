@@ -457,6 +457,8 @@ export async function openSession(
       project: projectCtx.project,
       findSyntax: (query) =>
         invokeProjectQuery(() => projectCtx.findSyntax(query)),
+      moduleDependencies: (opts) =>
+        invokeProjectQuery(() => projectCtx.moduleDependencies(opts)),
       typeAt: (targets) => invokeProjectQuery(() => projectCtx.typeAt(targets)),
       listBranches: (functions) =>
         invokeProjectQuery(() => projectCtx.listBranches(functions)),

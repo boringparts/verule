@@ -16,3 +16,4 @@ export {
   type ReentrantQueueContract,
   type ReentrantQueueFlagRuleOptions,
 } from "./reentrant-queue-flag.ts";
+export { moduleBoundariesRule } from "./module-boundaries.ts";
