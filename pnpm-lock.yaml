@@ -279,8 +279,8 @@ importers:
         specifier: 'catalog:'
         version: 0.7.0
       tssae:
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.2.1
+        version: 0.2.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -350,8 +350,8 @@ importers:
         specifier: 'catalog:'
         version: 1.94.0
       tssae:
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.2.1
+        version: 0.2.1
       typescript-7:
         specifier: 'catalog:'
         version: typescript@7.0.2
@@ -478,6 +478,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.94.0
+      tssae:
+        specifier: ^0.2.1
+        version: 0.2.1
       typescript-7:
         specifier: 'catalog:'
         version: typescript@7.0.2
@@ -1487,8 +1490,8 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
-  tssae@0.2.0:
-    resolution: {integrity: sha512-uE9ZRpnUnCpEXLUN+jJfo4GvHNskYEULdrXnmsYv32p/jnm9WycJ9JOqu396R5osBZC6yO+9JD/d5nZ/XEY56Q==}
+  tssae@0.2.1:
+    resolution: {integrity: sha512-+bfq4V0iS5FXB1RIl0ckL//S8bX+2zx/tFVGkJiMBCX5UqSBBskO6EvdTeK0cSpYSCklfb5Nfxy3Lh0mJdHPUg==}
     engines: {node: '>=24.0.0'}
 
   turbo@2.11.13:
@@ -1797,11 +1800,11 @@ snapshots:
   '@tssae/drizzle@0.1.0':
     dependencies:
       '@tssae/zod': 0.1.0
-      tssae: 0.2.0
+      tssae: 0.2.1
 
   '@tssae/zod@0.1.0':
     dependencies:
-      tssae: 0.2.0
+      tssae: 0.2.1
 
   '@turbo/darwin-64@2.11.13':
     optional: true
@@ -2007,7 +2010,7 @@ snapshots:
       '@tsrs/win32-arm64': 7.1.0-beta.tsrs4
       '@tsrs/win32-x64': 7.1.0-beta.tsrs4
 
-  tssae@0.2.0: {}
+  tssae@0.2.1: {}
 
   turbo@2.11.13:
     optionalDependencies:
