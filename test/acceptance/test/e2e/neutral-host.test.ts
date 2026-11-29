@@ -5,6 +5,7 @@ import { INLINE_IGNORE_RULE_ID } from "@boringparts/verule";
 import type { CheckReport, VeruleConfig } from "@boringparts/verule";
 import {
   EXPECTED_ACCEPTANCE_NODE_VERSION,
+  parseCheckJsonResult,
   type PreparedAcceptanceHost,
   withAcceptanceHost,
 } from "@verule/acceptance";
@@ -157,6 +158,40 @@ export default defineConfig({
         checkpoint.name === "module-entry" && checkpoint.outcome === "pass",
     ),
   );
+
+  const explainArgs = [
+    "explain",
+    "--config",
+    probeConfigPath,
+    "--at",
+    `${reviewPath}:1`,
+  ];
+  const explainJson = await host.runCli([...explainArgs, "--output", "json"]);
+  assert.equal(explainJson.status, 1, explainJson.stderr);
+  const { report: explainReport } = parseCheckJsonResult(explainJson);
+  const ruleExplanation = explainReport.explanation;
+  assert.equal(ruleExplanation?.ruleId, "node24-runtime-probe");
+  assert.equal(ruleExplanation.status, "reported");
+  assert.ok(
+    ruleExplanation.queries.some(
+      (step) => step.op === "moduleDependencies" && step.matchedTarget,
+    ),
+  );
+  assert.ok(
+    ruleExplanation.checkpoints.some(
+      (checkpoint) =>
+        checkpoint.name === "module-entry" && checkpoint.outcome === "pass",
+    ),
+  );
+
+  const explainText = await host.runCli(explainArgs);
+  assert.equal(explainText.status, 1, explainText.stderr);
+  assert.match(
+    explainText.stdout,
+    /Explanation \[node24-runtime-probe\].*: reported/u,
+  );
+  assert.match(explainText.stdout, /query #\d+: moduleDependencies/u);
+  assert.match(explainText.stdout, /checkpoint: module-entry \(pass\)/u);
 
   const watch = await host.startWatch({ config: probeConfigPath });
   try {

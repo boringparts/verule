@@ -55,6 +55,16 @@ type CliRuntime = {
   readonly signal?: AbortSignal;
 };
 
+function formatCheckpoint(
+  checkpoint: WireExplainResult["checkpoints"][number],
+): string {
+  const detailSuffix =
+    checkpoint.detail !== undefined
+      ? ` detail=${JSON.stringify(checkpoint.detail)}`
+      : "";
+  return `${checkpoint.name} (${checkpoint.outcome})${detailSuffix}`;
+}
+
 function appendExplanationLines(lines: string[], exp: WireExplainResult): void {
   const linePart = exp.target.line !== undefined ? `:${exp.target.line}` : "";
   const colPart =
@@ -74,14 +84,17 @@ function appendExplanationLines(lines: string[], exp: WireExplainResult): void {
       `  inlineIgnore: suppressed by verule-ignore-next-code-line${atSuffix}${reasonSuffix}`,
     );
   }
-  if (exp.excludedByCheckpoint) {
-    const detailSuffix =
-      exp.excludedByCheckpoint.detail !== undefined
-        ? ` detail=${JSON.stringify(exp.excludedByCheckpoint.detail)}`
-        : "";
-    lines.push(
-      `  excludedByCheckpoint: ${exp.excludedByCheckpoint.name} (${exp.excludedByCheckpoint.outcome})${detailSuffix}`,
-    );
+  const excludedCheckpoint = exp.excludedByCheckpoint
+    ? formatCheckpoint(exp.excludedByCheckpoint)
+    : undefined;
+  if (excludedCheckpoint !== undefined) {
+    lines.push(`  excludedByCheckpoint: ${excludedCheckpoint}`);
+  }
+  for (const checkpoint of exp.checkpoints) {
+    const description = formatCheckpoint(checkpoint);
+    if (description !== excludedCheckpoint) {
+      lines.push(`  checkpoint: ${description}`);
+    }
   }
   if (exp.excludedByQuery) {
     lines.push(
@@ -394,7 +407,9 @@ function createCliContract(identity: CliCommandIdentity) {
         kind: "command",
         parent: "verule",
         name: "check",
-        description: "Run configured project rules and report diagnostics.",
+        aliases: ["explain"],
+        description:
+          "Run configured project rules, report diagnostics, and explain a source location with --at.",
         fields: {
           config: {
             kind: "valueOption",
