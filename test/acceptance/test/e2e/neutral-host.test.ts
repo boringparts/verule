@@ -190,7 +190,7 @@ void test("runs the packed CLI on the neutral cross-package host", async (t) => 
   await withAcceptanceHost({}, async (host) => {
     const veruleArtifact = host.artifact("@boringparts/verule");
     const tssaeArtifact = host.artifact("tssae");
-    assert.equal(veruleArtifact.version, "0.2.0");
+    assert.equal(veruleArtifact.version, "0.2.1");
     assert.notEqual(veruleArtifact.manifest.private, true);
     assert.deepEqual(veruleArtifact.manifest.repository, {
       type: "git",
@@ -203,7 +203,7 @@ void test("runs the packed CLI on the neutral cross-package host", async (t) => 
           | Record<string, string>
           | undefined
       )?.tssae,
-      "^0.2.0",
+      "^0.2.1",
     );
     assert.deepEqual(veruleArtifact.manifest.bin, {
       verule: "./dist/cli.js",
