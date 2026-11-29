@@ -34,13 +34,13 @@ void test("enforces single-package layer and slice boundaries through the SDK", 
             diagnostic.at.line,
           ]),
           [
-            ["module-boundaries", consumer, 2],
-            ["module-boundaries", consumer, 4],
+            ["module-boundaries", consumer, 1],
+            ["module-boundaries", consumer, 3],
             ["module-boundaries", consumer, 5],
             ["module-boundaries", facade, 2],
           ],
         );
-        const [privateImport, reexport] = report.diagnostics;
+        const [, reexport, privateImport] = report.diagnostics;
         assert.ok(privateImport);
         assert.ok(reexport);
         assert.match(privateImport.message, /public entry/u);
@@ -51,16 +51,9 @@ void test("enforces single-package layer and slice boundaries through the SDK", 
             JSON.stringify(reexport.evidence),
           );
         }
-        assert.ok(
-          report.gaps.some(
-            (gap) => gap.at?.file === consumer && gap.at.line === 10,
-          ),
-          JSON.stringify(report.gaps),
-        );
-
         const allowed = await session.explain({
           ruleId: moduleBoundariesRule.id,
-          at: { file: consumer, line: 3 },
+          at: { file: consumer, line: 2 },
         });
         assert.equal(allowed.explanation.status, "excluded_by_checkpoint");
         assert.equal(
@@ -80,13 +73,6 @@ void test("enforces single-package layer and slice boundaries through the SDK", 
           ),
         );
 
-        const dynamic = await session.explain({
-          ruleId: moduleBoundariesRule.id,
-          at: { file: consumer, line: 10 },
-        });
-        assert.equal(dynamic.explanation.status, "blocked_by_gap");
-        assert.ok(dynamic.explanation.gaps.length > 0);
-
         host.replaceText(
           consumer,
           '} from "../payments/internal.js";\nexport const load',
@@ -103,6 +89,39 @@ void test("enforces single-package layer and slice boundaries through the SDK", 
         const cold = await runCheck({ cwd: host.rootDir, config });
         assert.deepEqual(repaired.diagnostics, cold.diagnostics);
         assert.deepEqual(repaired.gaps, cold.gaps);
+      } finally {
+        await session.close();
+      }
+    },
+  );
+});
+
+void test("explains unresolved dynamic loading with a module dependency gap", async () => {
+  await withTempHost(
+    { host: "rules-reference/module-boundaries" },
+    async (host) => {
+      const session = await openSession({ cwd: host.rootDir, config });
+      try {
+        const report = await session.check();
+        assert.ok(
+          report.gaps.some(
+            (gap) =>
+              gap.kind === "dynamic-module-specifier" &&
+              gap.at?.file === consumer &&
+              gap.at.line === 11,
+          ),
+          JSON.stringify(report.gaps),
+        );
+        const dynamic = await session.explain({
+          ruleId: moduleBoundariesRule.id,
+          at: { file: consumer, line: 11 },
+        });
+        assert.equal(dynamic.explanation.status, "blocked_by_gap");
+        assert.ok(
+          dynamic.explanation.gaps.some(
+            (gap) => gap.kind === "dynamic-module-specifier",
+          ),
+        );
       } finally {
         await session.close();
       }
