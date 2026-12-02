@@ -655,52 +655,12 @@ export function formatDiagnosticsLines(report: WireCheckReport): string[] {
 export function appendGapLines(
   lines: string[],
   gaps: WireCheckReport["gaps"],
+  indent = "",
 ): void {
   for (const gap of gaps) {
     const locSuffix = gap.at
       ? ` (${gap.at.file}:${gap.at.line}:${gap.at.column})`
       : "";
-    lines.push(`gap [${gap.kind}]: ${gap.message}${locSuffix}`);
+    lines.push(`${indent}gap [${gap.kind}]: ${gap.message}${locSuffix}`);
   }
-}
-
-export function formatScopeLines(report: WireCheckReport): string[] {
-  const lines: string[] = [`Projects (${report.projects.length}):`];
-  for (const project of report.projects) {
-    const chain = project.entryChain.join(" -> ");
-    const flags = [
-      `strict=${project.compilerOptions.strict}`,
-      `allowJs=${project.compilerOptions.allowJs}`,
-      `checkJs=${project.compilerOptions.checkJs}`,
-      ...(project.compilerOptions.module !== undefined
-        ? [`module=${project.compilerOptions.module}`]
-        : []),
-      `files=${project.sourceFiles.length}`,
-    ];
-    const refsSuffix =
-      project.projectReferences.length > 0
-        ? `, references=[${project.projectReferences.join(", ")}]`
-        : "";
-    lines.push(
-      `  - ${project.configFile} (chain: ${chain}, ${flags.join(", ")}${refsSuffix})`,
-    );
-  }
-  lines.push(`Files (${report.fileOrigins.length}):`);
-  for (const origin of report.fileOrigins) {
-    const sources = origin.projects.map(
-      (proj) => `${proj.projectId} (via ${proj.entryChain.join(" -> ")})`,
-    );
-    lines.push(`  - ${origin.file} <- ${sources.join(", ")}`);
-  }
-  if (report.additionalInputs.length > 0) {
-    lines.push(`Additional inputs (${report.additionalInputs.length}):`);
-    for (const input of report.additionalInputs) {
-      const sources = input.sources.map((src) =>
-        src.kind === "config" ? "config" : `${src.kind}:${src.id}`,
-      );
-      const statusSuffix = input.exists ? "" : " [missing]";
-      lines.push(`  - ${input.file}${statusSuffix} <- ${sources.join(", ")}`);
-    }
-  }
-  return lines;
 }

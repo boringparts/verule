@@ -99,7 +99,10 @@ void test("verule check exits 1 on standalone unused/ambiguous/malformed/unknown
         dependencies: { cwd: host.rootDir },
       });
       assert.equal(unusedText.termination.exitCode, 1);
-      assert.match(unusedText.stdout, /verule\/inline-ignore/u);
+      assert.match(
+        unusedText.stdout,
+        /^src\/app\.ts:2:\d+ \[verule\/inline-ignore\]/u,
+      );
       assert.match(unusedText.stdout, /Unused inline ignore directive/u);
 
       // 4. Partial check (--rule no-other) must leave no-danger directive undetermined and exit 0.

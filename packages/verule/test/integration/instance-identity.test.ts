@@ -66,7 +66,7 @@ void test("verule check distinguishes resource instances across factories/summar
       );
 
       const textRun = await runCliScenario(testCliContract, {
-        argv: ["check", "--config", "verule.config.ts"],
+        argv: ["check", "--config", "verule.config.ts", "--show-gaps"],
         dependencies: { cwd: host.rootDir },
       });
       assert.equal(textRun.termination.exitCode, 1, textRun.stderr);

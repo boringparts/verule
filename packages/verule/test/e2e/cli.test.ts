@@ -119,6 +119,7 @@ void describe("deployed CLI e2e", () => {
     const checkHelp = invoke(tmpdir(), "check", "--help");
     assert.equal(checkHelp.status, 0, checkHelp.stderr);
     assert.match(checkHelp.stdout, /Constraints/u);
+    assert.match(checkHelp.stdout, /--show-gaps/u);
     assert.match(checkHelp.stdout, /Cannot combine --session with --config\./u);
     assert.match(checkHelp.stdout, /\(choices: "off", "summary", "detail"\)/u);
 
@@ -451,7 +452,10 @@ void describe("deployed CLI e2e", () => {
         const branchFindingsText = invoke(host.rootDir, "check");
         assert.equal(branchFindingsText.status, 1);
         assert.match(branchFindingsText.stdout, /host-auth-branch-coverage/u);
-        assert.match(branchFindingsText.stdout, /gap \[with-statement\]/u);
+        assert.doesNotMatch(
+          branchFindingsText.stdout,
+          /gap \[with-statement\]/u,
+        );
         assert.match(
           branchFindingsText.stdout,
           /Found 2 violation\(s\) \(1 gap\(s\)\)/u,
@@ -486,7 +490,7 @@ void describe("deployed CLI e2e", () => {
         assert.equal(cleanWithGapEnvelope.data.gaps.length, 1);
         assert.equal(cleanWithGapEnvelope.data.gaps[0]!.kind, "with-statement");
 
-        const cleanWithGapText = invoke(host.rootDir, "check");
+        const cleanWithGapText = invoke(host.rootDir, "check", "--show-gaps");
         assert.equal(cleanWithGapText.status, 0, cleanWithGapText.stderr);
         assert.match(
           cleanWithGapText.stdout,
@@ -524,10 +528,7 @@ void describe("deployed CLI e2e", () => {
 
         const multiText = invoke(host.rootDir, "check");
         assert.equal(multiText.status, 1);
-        assert.match(
-          multiText.stdout,
-          /tsconfig\.json -> packages\/web\/tsconfig\.json/u,
-        );
+        assert.doesNotMatch(multiText.stdout, /^(Projects|Files) \(/mu);
         assert.match(
           multiText.stdout,
           /\[projects: packages\/node\/tsconfig\.json, packages\/web\/tsconfig\.json\]/u,

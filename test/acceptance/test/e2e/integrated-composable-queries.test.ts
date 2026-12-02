@@ -207,7 +207,8 @@ void test("verifies drizzle-zod runtime field validator, independent column repo
       ]);
       assert.equal(caseAText.status, 1, caseAText.stderr + caseAText.stdout);
       assert.match(caseAText.stdout, /blocked_by_gap/u);
-      assert.match(caseAText.stdout, /gap \[unresolved-schema-field\]/u);
+      assert.match(caseAText.stdout, /^  gap \[unresolved-schema-field\]/mu);
+      assert.doesNotMatch(caseAText.stdout, /^gap \[/mu);
 
       // Case B: subsequent `.extend({ age: z.number().default(21) })` resolves the local unknown.
       copyAcceptanceHostMaterial(

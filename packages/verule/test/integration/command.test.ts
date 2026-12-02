@@ -359,7 +359,10 @@ void test("check exits 0 with default zero rules in text and json modes", async 
     });
     assert.equal(textResult.termination.exitCode, 0, textResult.stderr);
     assert.equal(textResult.stderr, "");
-    assert.match(textResult.stdout, /No violations found/u);
+    assert.equal(
+      textResult.stdout,
+      "No violations found across 1 project(s).\n",
+    );
 
     const jsonResult = await runCliScenario(testCliContract, {
       argv: ["check", "--output", "json"],
@@ -434,7 +437,7 @@ void test("check exits 1 when rules report violations and distinguishes failures
   });
 });
 
-void test("check reports multi-project scope, entry chains, divergent types, and merged diagnostics in text and json modes", async () => {
+void test("check shows merged diagnostics in text and includes multi-project scope and entry chains in JSON", async () => {
   await withCliTempHost(
     { host: "integration/command-multiproject" },
     async (host) => {
@@ -446,18 +449,7 @@ void test("check reports multi-project scope, entry chains, divergent types, and
         dependencies: { cwd: host.rootDir },
       });
       assert.equal(textResult.termination.exitCode, 1);
-      assert.match(
-        textResult.stdout,
-        /tsconfig\.json -> packages\/web\/tsconfig\.json/u,
-      );
-      assert.match(
-        textResult.stdout,
-        /tsconfig\.json -> packages\/node\/tsconfig\.json/u,
-      );
-      assert.match(
-        textResult.stdout,
-        /packages\/shared\/shared\.ts <- .*packages\/node\/tsconfig\.json.*packages\/web\/tsconfig\.json/u,
-      );
+      assert.doesNotMatch(textResult.stdout, /^(Projects|Files) \(/mu);
       assert.match(
         textResult.stdout,
         /\[projects: packages\/node\/tsconfig\.json, packages\/web\/tsconfig\.json\]/u,

@@ -33,14 +33,42 @@ void test("verule check distinguishes clean, gaps-only, findings-with-gaps, and 
       assert.deepEqual(cleanJson.termination.result.data.gaps, []);
       assert.equal("observation" in cleanJson.termination.result.data, false);
 
-      // (b) Clean with gaps present -> exit 0 and gaps listed
+      // (b) A gap alone is summarized in text and included in the JSON report.
       const gapsText = await runCliScenario(testCliContract, {
         argv: ["check", "--config", "verule.gaps-only.config.ts"],
         dependencies: { cwd: host.rootDir },
       });
       assert.equal(gapsText.termination.exitCode, 0, gapsText.stderr);
-      assert.match(gapsText.stdout, /gap \[dynamic-callee\]/u);
-      assert.match(gapsText.stdout, /No violations found.*1 gap\(s\)/u);
+      assert.equal(
+        gapsText.stdout,
+        "No violations found across 1 project(s) (1 gap(s)). Use --show-gaps to list all gaps.\n",
+      );
+
+      const otherTarget = [
+        "--config",
+        "verule.gaps-only.config.ts",
+        "--at",
+        "src/entry.ts:3:1",
+      ];
+      const explained = await runCliScenario(testCliContract, {
+        argv: ["explain", ...otherTarget],
+        dependencies: { cwd: host.rootDir },
+      });
+      assert.equal(explained.termination.exitCode, 0, explained.stderr);
+      assert.match(explained.stdout, /Explanation \[gaps-only-check\]/u);
+      assert.doesNotMatch(explained.stdout, /gap \[dynamic-callee\]/u);
+      assert.match(explained.stdout, /1 gap\(s\).*--show-gaps/u);
+
+      const expanded = await runCliScenario(testCliContract, {
+        argv: ["explain", ...otherTarget, "--show-gaps"],
+        dependencies: { cwd: host.rootDir },
+      });
+      assert.equal(expanded.termination.exitCode, 0, expanded.stderr);
+      assert.match(
+        expanded.stdout,
+        /^gap \[dynamic-callee\].*src\/entry\.ts:14:12/mu,
+      );
+      assert.doesNotMatch(expanded.stdout, /--show-gaps/u);
 
       const gapsJson = await runCliScenario(testCliContract, {
         argv: [
@@ -71,8 +99,12 @@ void test("verule check distinguishes clean, gaps-only, findings-with-gaps, and 
         dependencies: { cwd: host.rootDir },
       });
       assert.equal(mixedText.termination.exitCode, 1, mixedText.stderr);
-      assert.match(mixedText.stdout, /mixed-flow-and-gap/u);
-      assert.match(mixedText.stdout, /gap \[dynamic-callee\]/u);
+      assert.match(
+        mixedText.stdout,
+        /^src\/entry\.ts:\d+:\d+ \[mixed-flow-and-gap\]/u,
+      );
+      assert.match(mixedText.stdout, /  evidence \(/u);
+      assert.doesNotMatch(mixedText.stdout, /gap \[dynamic-callee\]/u);
       assert.match(mixedText.stdout, /Found 1 violation\(s\) \(1 gap\(s\)\)/u);
 
       const mixedJson = await runCliScenario(testCliContract, {
@@ -80,6 +112,7 @@ void test("verule check distinguishes clean, gaps-only, findings-with-gaps, and 
           "check",
           "--config",
           "verule.findings-and-gaps.config.ts",
+          "--show-gaps",
           "--output",
           "json",
         ],

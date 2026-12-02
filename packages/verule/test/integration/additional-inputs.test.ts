@@ -155,16 +155,15 @@ void test("verule session, check --session, and watch update diagnostics immedia
       // 2. Initial clean state
       await queryAndCompare(0);
 
-      // Text output displays merged additional input and all sources
       const textCheck = await runCliScenario(testCliContract, {
         argv: ["check", "--session", socketPath],
         dependencies: { cwd: tmpdir() },
       });
       assert.equal(textCheck.termination.exitCode, 0, textCheck.stderr);
-      assert.match(textCheck.stdout, /Additional inputs \(1\):/u);
-      assert.match(
+      assert.match(textCheck.stdout, /^No violations found/u);
+      assert.doesNotMatch(
         textCheck.stdout,
-        /allowed-packages\.json <- config, rule:allowed-package-auditor, rule:allowed-package-check/u,
+        /Additional inputs|allowed-packages\.json/u,
       );
 
       // 3. Edit ONLY allowed-packages.json -> immediate query -> exit 1

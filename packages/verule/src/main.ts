@@ -9,6 +9,7 @@ import {
   schemaCapability,
   text,
   versionCapability,
+  type TextPresenterContext,
   type WriteCliOutput,
 } from "@boringparts/cli-contract";
 import { isNodeBrokenPipe } from "@boringparts/cli-contract/node";
@@ -29,7 +30,6 @@ import {
   checkFailureSchema,
   checkReportSchema,
   formatDiagnosticsLines,
-  formatScopeLines,
   toWireReport,
   type WireCheckReport,
   type WireExplainResult,
@@ -104,12 +104,7 @@ function appendExplanationLines(lines: string[], exp: WireExplainResult): void {
   if (exp.providers.length > 0) {
     lines.push(`  providers: ${exp.providers.join(", ")}`);
   }
-  for (const gap of exp.gaps) {
-    const atSuffix = gap.at
-      ? ` (${gap.at.file}:${gap.at.line}:${gap.at.column})`
-      : "";
-    lines.push(`  gap [${gap.kind}]: ${gap.message}${atSuffix}`);
-  }
+  appendGapLines(lines, exp.gaps, "  ");
   for (const cp of exp.cleanupPaths) {
     const sites = cp.cleanupLocations
       .map((loc) => `${loc.file}:${loc.line}:${loc.column}`)
@@ -169,7 +164,14 @@ function appendObservationLines(lines: string[], obs: WireObservation): void {
   }
 }
 
-function appendExtrasText(lines: string[], report: WireCheckReport): void {
+function formatCheckText(
+  report: WireCheckReport,
+  { input }: TextPresenterContext<CheckCliInput>,
+) {
+  const lines = formatDiagnosticsLines(report);
+  if (input.showGaps) {
+    appendGapLines(lines, report.gaps);
+  }
   if (report.explanation) {
     appendExplanationLines(lines, report.explanation);
   } else if (report.explanations) {
@@ -180,53 +182,25 @@ function appendExtrasText(lines: string[], report: WireCheckReport): void {
   if (report.observation) {
     appendObservationLines(lines, report.observation);
   }
-}
 
-function formatCheckCleanText(report: WireCheckReport) {
-  const lines: string[] = formatScopeLines(report);
-  appendGapLines(lines, report.gaps);
-  const summary =
-    report.gaps.length > 0
-      ? `No violations found across ${report.projects.length} project(s) (${report.gaps.length} gap(s)).`
-      : `No violations found across ${report.projects.length} project(s).`;
-  const extras: string[] = [];
-  appendExtrasText(extras, report);
-  const [first, ...rest] = [...lines, summary, ...extras];
-  return first !== undefined
-    ? text.lines([first, ...rest])
-    : text.line(summary);
-}
-
-function formatCheckFindingsText(report: WireCheckReport) {
-  const lines: string[] = [
-    ...formatScopeLines(report),
-    ...formatDiagnosticsLines(report),
-  ];
-  appendGapLines(lines, report.gaps);
-  const summary =
-    report.gaps.length > 0
-      ? `Found ${report.diagnostics.length} violation(s) (${report.gaps.length} gap(s)).`
-      : `Found ${report.diagnostics.length} violation(s).`;
-  const extras: string[] = [];
-  appendExtrasText(extras, report);
+  const result =
+    report.status === "clean"
+      ? `No violations found across ${report.projects.length} project(s)`
+      : `Found ${report.diagnostics.length} violation(s)`;
+  let summary = `${result}.`;
+  if (report.gaps.length > 0) {
+    const hint = input.showGaps ? "" : " Use --show-gaps to list all gaps.";
+    summary = `${result} (${report.gaps.length} gap(s)).${hint}`;
+  }
   const [first, ...rest] = lines;
-  return first !== undefined
-    ? text.lines([first, ...rest, summary, ...extras])
-    : text.lines([summary, ...extras]);
+  return first === undefined
+    ? text.line(summary)
+    : text.lines([first, ...rest, summary]);
 }
 
 export type CliDependencies = {
   readonly cwd: string;
   readonly signal?: AbortSignal | undefined;
-};
-
-type CheckCliInput = {
-  readonly config?: string | undefined;
-  readonly session?: string | undefined;
-  readonly rule?: string | undefined;
-  readonly at?: string | undefined;
-  readonly observe?: "off" | "summary" | "detail" | undefined;
-  readonly observeLimit?: string | undefined;
 };
 
 const define = defineCli<CliDependencies>();
@@ -238,9 +212,12 @@ const checkInput = z.object({
   session: z.string().min(1).optional(),
   rule: z.string().min(1).optional(),
   at: z.string().min(1).optional(),
+  showGaps: z.boolean().optional(),
   observe: z.enum(["off", "summary", "detail"]).optional(),
   observeLimit: z.string().min(1).optional(),
 });
+type CheckCliInput = z.infer<typeof checkInput>;
+
 const watchInput = z.object({
   config: z.string().min(1).optional(),
 });
@@ -434,6 +411,11 @@ function createCliContract(identity: CliCommandIdentity) {
             description:
               "Explain why diagnostics did or did not trigger at <file[:line[:column]]>.",
           },
+          showGaps: {
+            kind: "flag",
+            longOption: "--show-gaps",
+            description: "List all analysis gaps in the text report.",
+          },
           observe: {
             kind: "valueOption",
             longOption: "--observe",
@@ -499,8 +481,8 @@ function createCliContract(identity: CliCommandIdentity) {
                 description:
                   "Display check diagnostics as human-readable text.",
                 success: {
-                  clean: formatCheckCleanText,
-                  findings: formatCheckFindingsText,
+                  clean: formatCheckText,
+                  findings: formatCheckText,
                 },
                 failures: {
                   failed: ({ code, message }) =>
@@ -508,7 +490,8 @@ function createCliContract(identity: CliCommandIdentity) {
                 },
               }),
               json: execution.structured({
-                description: "Emit a versioned JSON check report.",
+                description:
+                  "Emit the complete check report, including project scope and all gaps, as versioned JSON.",
               }),
             },
           };

@@ -121,7 +121,7 @@ void test("verule check traces first-party workspace packages via declarationMap
       );
 
       const text2 = await runCliScenario(testCliContract, {
-        argv: ["check", "--config", "verule.config.ts"],
+        argv: ["check", "--config", "verule.config.ts", "--show-gaps"],
         dependencies: { cwd: host.rootDir },
       });
       assert.equal(text2.termination.exitCode, 0, text2.stderr);
