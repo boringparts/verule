@@ -174,7 +174,10 @@ void describe("deployed CLI e2e", () => {
         // 1. Default zero rules
         const cleanText = invoke(host.rootDir, "check");
         assert.equal(cleanText.status, 0, cleanText.stderr);
-        assert.match(cleanText.stdout, /No violations found/u);
+        assert.equal(
+          cleanText.stdout,
+          "No violations found across 1 project(s).\n",
+        );
 
         const cleanJson = invoke(host.rootDir, "check", "--output", "json");
         assert.equal(cleanJson.status, 0, cleanJson.stderr);
@@ -243,12 +246,69 @@ void describe("deployed CLI e2e", () => {
         assert.equal(findingsText.status, 1);
         assert.match(findingsText.stdout, /host-narrowed-string/u);
         assert.match(findingsText.stdout, /host-fast-mode/u);
+        const gapSummary =
+          "Found 2 violation(s) (4 gap(s)). Gaps by kind: sink-behavior (2), fast-mode\\ncost (1), string-format (1).";
+        assert.ok(
+          findingsText.stdout.endsWith(
+            `${gapSummary} Use --show-gaps to list all gaps.\n`,
+          ),
+        );
+        assert.doesNotMatch(findingsText.stdout, /^gap \[/mu);
+        assert.match(findingsText.stdout, /  evidence \(type\)/u);
+        const at = "src/handlers.ts:11:12";
+        for (const showGaps of [false, true]) {
+          const explained = invoke(
+            host.rootDir,
+            "check",
+            "--config",
+            rulesConfigPath,
+            "--at",
+            at,
+            ...(showGaps ? ["--show-gaps"] : []),
+          );
+          assert.equal(explained.status, 1, explained.stderr);
+          assert.ok(explained.stdout.includes(gapSummary));
+          assert.match(
+            explained.stdout,
+            /^  gap \[string-format\].*src\/handlers\.ts:11:12/mu,
+          );
+          assert.doesNotMatch(
+            explained.stdout,
+            /^  gap .*src\/handlers\.ts:14:12/mu,
+          );
+          assert.deepEqual(
+            explained.stdout
+              .split("\n")
+              .filter((line) => line.startsWith("gap [")),
+            showGaps
+              ? [
+                  "gap [sink-behavior]: Sink behavior is unknown. (src/handlers.ts:11:12)",
+                  "gap [string-format]: String format is unknown. (src/handlers.ts:11:12)",
+                  "gap [fast-mode\\ncost]: Fast mode cost is unknown. (src/handlers.ts:14:12)",
+                  "gap [sink-behavior]: Sink behavior is unknown. (src/handlers.ts:14:12)",
+                ]
+              : [],
+          );
+        }
 
         const sdkReport = await sdk.runCheck({
           cwd: host.rootDir,
           config: await importConfig(rulesConfigPath),
         });
         assert.deepEqual(findingsEnvelope.data, sdkReport);
+        assert.deepEqual(
+          sdkReport.gaps.map(({ kind, message, at }) => [
+            kind,
+            message,
+            at?.line,
+          ]),
+          [
+            ["sink-behavior", "Sink behavior is unknown.", 11],
+            ["string-format", "String format is unknown.", 11],
+            ["fast-mode\ncost", "Fast mode cost is unknown.", 14],
+            ["sink-behavior", "Sink behavior is unknown.", 14],
+          ],
+        );
 
         // 3. Deployed CLI explain + observation overhead comparison & truncation
         const explainConfigPath = host.resolvePath("verule.explain.config.ts");
@@ -733,6 +793,25 @@ void describe("deployed CLI e2e", () => {
           // Initial findings via second process
           const initialFindings = invokeAndCompareShared("initial-findings", 1);
           assert.equal(initialFindings.diagnostics.length, 2);
+          const sharedText = invoke(
+            tmpdir(),
+            "check",
+            "--session",
+            sharedSocketPath,
+          );
+          const coldText = invoke(
+            host.rootDir,
+            "check",
+            "--config",
+            rulesConfigPath,
+          );
+          assert.equal(sharedText.status, 1, sharedText.stderr);
+          assert.equal(coldText.status, 1, coldText.stderr);
+          assert.equal(sharedText.stdout, coldText.stdout);
+          assert.match(
+            sharedText.stdout,
+            /4 gap\(s\).*sink-behavior \(2\), fast-mode\\ncost \(1\), string-format \(1\)/u,
+          );
 
           // Fix violation -> immediately query from second process (0ms sleep) -> retracted
           host.writeText("src/handlers.ts", cleanHandlers);

@@ -23,7 +23,7 @@ export type CollectedDiagnostic = {
   readonly evidence: readonly Evidence[];
 };
 
-function compareCodepoint(a: string, b: string): number {
+export function compareCodepoint(a: string, b: string): number {
   if (a < b) return -1;
   if (a > b) return 1;
   return 0;

@@ -41,7 +41,7 @@ void test("verule check distinguishes clean, gaps-only, findings-with-gaps, and 
       assert.equal(gapsText.termination.exitCode, 0, gapsText.stderr);
       assert.equal(
         gapsText.stdout,
-        "No violations found across 1 project(s) (1 gap(s)). Use --show-gaps to list all gaps.\n",
+        "No violations found across 1 project(s) (1 gap(s)). Gaps by kind: dynamic-callee (1). Use --show-gaps to list all gaps.\n",
       );
 
       const otherTarget = [

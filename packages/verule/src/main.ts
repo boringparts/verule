@@ -25,6 +25,7 @@ import {
   requestSharedReport,
   runCheck,
 } from "./index.ts";
+import { compareCodepoint } from "./projects.ts";
 import {
   appendGapLines,
   checkFailureSchema,
@@ -189,13 +190,27 @@ function formatCheckText(
       : `Found ${report.diagnostics.length} violation(s)`;
   let summary = `${result}.`;
   if (report.gaps.length > 0) {
+    const counts = new Map<string, number>();
+    for (const gap of report.gaps) {
+      counts.set(gap.kind, (counts.get(gap.kind) ?? 0) + 1);
+    }
+    const groups = [...counts]
+      .sort(
+        ([a, countA], [b, countB]) => countB - countA || compareCodepoint(a, b),
+      )
+      .map(([kind, count]) => `${JSON.stringify(kind).slice(1, -1)} (${count})`)
+      .join(", ");
     const hint = input.showGaps ? "" : " Use --show-gaps to list all gaps.";
-    summary = `${result} (${report.gaps.length} gap(s)).${hint}`;
+    summary = `${result} (${report.gaps.length} gap(s)). Gaps by kind: ${groups}.${hint}`;
   }
-  const [first, ...rest] = lines;
-  return first === undefined
-    ? text.line(summary)
-    : text.lines([first, ...rest, summary]);
+  // Keep free-form rule fields inside a single CLI text line.
+  const [first, ...rest] = [...lines, summary].map((line) =>
+    line
+      .replaceAll("\r", "\\r")
+      .replaceAll("\n", "\\n")
+      .replaceAll("\0", "\\0"),
+  );
+  return text.lines([first!, ...rest]);
 }
 
 export type CliDependencies = {
