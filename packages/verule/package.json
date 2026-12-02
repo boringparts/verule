@@ -1,6 +1,6 @@
 {
   "name": "@boringparts/verule",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/boringparts/verule.git",
@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@boringparts/cli-contract": "catalog:",
-    "tssae": "^0.2.1",
+    "tssae": "^0.2.2",
     "zod": "catalog:"
   },
   "devDependencies": {

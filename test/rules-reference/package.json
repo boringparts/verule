@@ -43,7 +43,7 @@
     "drizzle-zod": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "tssae": "^0.2.1",
+    "tssae": "^0.2.2",
     "typescript-7": "catalog:",
     "zod": "catalog:"
   }

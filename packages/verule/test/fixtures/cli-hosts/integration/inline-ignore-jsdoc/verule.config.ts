@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import { defineConfig, defineRule } from "@boringparts/verule";
 
 export default defineConfig({
@@ -9,6 +11,13 @@ export default defineConfig({
         const fns = await ctx.findSyntax({ kinds: ["FunctionDeclaration"] });
         for (const fn of fns) {
           if (fn.text.includes("formatDocumented")) {
+            const [declaration] = await ctx.resolveDeclarations([fn.ref], {
+              select: { documentation: true },
+            });
+            const doc = declaration?.documentation[0];
+            assert.equal(doc?.description, "Formats a delivery mode.");
+            assert.equal(doc.tags[0]?.parameterName, "mode");
+
             const modeParam = fn.parameters?.[0];
             if (modeParam) {
               const [paramType] = await ctx.typeAt([modeParam]);

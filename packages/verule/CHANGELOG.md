@@ -1,5 +1,11 @@
 # @boringparts/verule
 
+## 0.2.2
+
+### Patch Changes
+
+- Require `tssae@^0.2.2` so rules can select TSDoc and JSDoc documentation on declarations and signatures and project declarations by `DeclarationRef`.
+
 ## 0.2.1
 
 ### Patch Changes
