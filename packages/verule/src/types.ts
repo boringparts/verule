@@ -298,7 +298,7 @@ export type ExplainReport = CheckReport & {
 };
 
 /** Execution context exposed to Verule rules, backed by TSSAE `ProjectContext` queries. */
-export type RuleContext = ProjectContext & {
+export type RuleContext = Omit<ProjectContext, "recordGaps"> & {
   report: (diagnostic: DiagnosticInput) => void;
   /**
    * Records a named TS judgment checkpoint for explainability and detail observation.
@@ -310,6 +310,7 @@ export type RuleContext = ProjectContext & {
     outcome: CheckpointOutcome,
     detail?: () => unknown,
   ) => void;
+  /** Record gaps in the full report. Targeted explanations match their own or related location. */
   recordGaps: (
     gaps: readonly Gap[],
     options?: { readonly relatedLocation?: DiagnosticLocation },

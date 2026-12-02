@@ -896,11 +896,7 @@ export class ObservationCollector {
       }
     };
     for (const entry of this.#gapsByRule.get(params.ruleId) ?? []) {
-      if (
-        matchesLoc(entry.gap.at) ||
-        matchesLoc(entry.relatedLocation) ||
-        (entry.gap.at === undefined && inCandidates)
-      ) {
+      if (matchesLoc(entry.gap.at) || matchesLoc(entry.relatedLocation)) {
         pushGap(entry.gap);
       }
     }

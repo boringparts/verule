@@ -362,6 +362,49 @@ void describe("@boringparts/verule explain and observation", () => {
     );
   });
 
+  void it("scopes gaps without a source location to the related call", async () => {
+    await withTempHost({ host: "sdk-projects/explain-basic" }, async (host) => {
+      const secondOnly = {
+        kind: "second-only",
+        message: "Unknown sink metadata",
+      };
+      const global = {
+        kind: "project-wide",
+        message: "Unknown project metadata",
+      };
+      const rule = defineRule({
+        id: "sink-metadata",
+        run: async (ctx) => {
+          const calls = await ctx.findSyntax({
+            kinds: ["CallExpression"],
+            calleeNames: ["sink"],
+          });
+          assert.equal(calls.length, 2);
+          ctx.recordGaps([global]);
+          ctx.recordGaps([secondOnly, secondOnly], {
+            relatedLocation: calls[1]!.location,
+          });
+        },
+      });
+      const session = await openSession({
+        cwd: host.rootDir,
+        config: defineConfig({ tsconfig: "tsconfig.json", rules: [rule] }),
+      });
+      try {
+        const first = await session.check({ at: "src/handlers.ts:10:12" });
+        const second = await session.check({ at: "src/handlers.ts:13:12" });
+        assert.deepEqual(first.gaps, [global, secondOnly]);
+        assert.deepEqual(second.gaps, first.gaps);
+        assert.deepEqual(first.explanation?.gaps, []);
+        assert.equal(first.explanation?.status, "rule_filtered");
+        assert.deepEqual(second.explanation?.gaps, [secondOnly]);
+        assert.equal(second.explanation?.status, "blocked_by_gap");
+      } finally {
+        await session.close();
+      }
+    });
+  });
+
   void it("collects rule-recorded domain gaps via ctx.recordGaps and tracks irCache reuse on session.update()", async () => {
     await withTempHost({ host: "sdk-projects/explain-basic" }, async (host) => {
       await host.typecheck();

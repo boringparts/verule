@@ -435,6 +435,7 @@ export async function openSession(
     projectCtx: ProjectContext,
     activeSnapshotId: number,
     collected: CollectedDiagnostic[],
+    recordGaps: RuleContext["recordGaps"],
     collector: ObservationCollector,
     additionalInputRegistrar: AdditionalInputRegistrar,
   ): RuleContext {
@@ -504,15 +505,9 @@ export async function openSession(
         assertActiveSnapshot();
         return scopedAdditionalInputs.readAdditionalInput(filePath);
       },
-      recordGaps: (
-        gaps: readonly Gap[],
-        gapOptions?: { readonly relatedLocation?: DiagnosticLocation },
-      ) => {
+      recordGaps: (gaps, options) => {
         assertActiveSnapshot();
-        projectCtx.recordGaps(gaps);
-        if (gapOptions?.relatedLocation !== undefined && gaps.length > 0) {
-          collector.recordRuleGaps(ruleId, gaps, gapOptions.relatedLocation);
-        }
+        recordGaps(gaps, options);
       },
       report: (input: DiagnosticInput) => {
         assertActiveSnapshot();
@@ -635,11 +630,12 @@ export async function openSession(
       for (const rule of rules) {
         let ruleEngineMs = 0;
         const ruleStart = collector.isObserveEnabled() ? performance.now() : 0;
+        const recordGaps: RuleContext["recordGaps"] = (gaps, options) => {
+          collectedGaps.push(...gaps);
+          collector.recordRuleGaps(rule.id, gaps, options?.relatedLocation);
+        };
         const observer: QueryObserver = {
-          onGaps: (gaps) => {
-            collectedGaps.push(...gaps);
-            collector.recordRuleGaps(rule.id, gaps);
-          },
+          onGaps: recordGaps,
           ...(collector.isObserveEnabled()
             ? {
                 observe: effectiveObserve,
@@ -697,6 +693,7 @@ export async function openSession(
           projectCtx,
           currentSnapshotId,
           collected,
+          recordGaps,
           collector,
           runRegistrar,
         );
