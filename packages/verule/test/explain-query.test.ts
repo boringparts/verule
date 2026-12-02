@@ -405,7 +405,7 @@ void describe("@boringparts/verule explain and observation", () => {
     });
   });
 
-  void it("collects rule-recorded domain gaps via ctx.recordGaps and tracks irCache reuse on session.update()", async () => {
+  void it("preserves recorded gaps across IR cache invalidation and reuse on session.update()", async () => {
     await withTempHost({ host: "sdk-projects/explain-basic" }, async (host) => {
       await host.typecheck();
 
@@ -453,12 +453,22 @@ void describe("@boringparts/verule explain and observation", () => {
         host.writeText("src/extra.ts", "export const extra = 1;\n");
         await session.update({ created: ["src/extra.ts"] });
 
-        const afterUpdate = await session.check({ observe: "summary" });
-        assert.ok(afterUpdate.observation);
+        const afterCreate = await session.check({ observe: "summary" });
+        assert.deepEqual(afterCreate.gaps, first.gaps);
+        assert.ok(afterCreate.observation);
+        assert.equal(afterCreate.observation.irCache.filesReused, 0);
+        assert.ok(afterCreate.observation.irCache.filesInvalidated >= 1);
+
+        host.writeText("src/extra.ts", "export const extra = 2;\n");
+        await session.update({ changed: ["src/extra.ts"] });
+
+        const afterEdit = await session.check({ observe: "summary" });
+        assert.deepEqual(afterEdit.gaps, first.gaps);
+        assert.ok(afterEdit.observation);
         assert.ok(
-          afterUpdate.observation.irCache.functionHits >= 1 ||
-            afterUpdate.observation.irCache.filesReused >= 1,
-          JSON.stringify(afterUpdate.observation.irCache),
+          afterEdit.observation.irCache.functionHits >= 1 ||
+            afterEdit.observation.irCache.filesReused >= 1,
+          JSON.stringify(afterEdit.observation.irCache),
         );
       } finally {
         await session.close();
