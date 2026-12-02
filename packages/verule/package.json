@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@boringparts/cli-contract": "catalog:",
-    "tssae": "^0.2.2",
+    "tssae": "^0.2.3",
     "zod": "catalog:"
   },
   "devDependencies": {

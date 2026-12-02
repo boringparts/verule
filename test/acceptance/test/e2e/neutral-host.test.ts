@@ -238,7 +238,7 @@ void test("runs the packed CLI on the neutral cross-package host", async (t) => 
           | Record<string, string>
           | undefined
       )?.tssae,
-      "^0.2.2",
+      "^0.2.3",
     );
     assert.deepEqual(veruleArtifact.manifest.bin, {
       verule: "./dist/cli.js",

@@ -4,8 +4,8 @@
 
 ### Patch Changes
 
-- Require `tssae@^0.2.2` so rules can select TSDoc and JSDoc documentation on declarations and signatures and project declarations by `DeclarationRef`.
-- Show diagnostics first in `verule check` and summarize analysis gaps. Use `--show-gaps` for the full list, `--at` for gaps affecting one location, or `--output json` for the complete report and project scope.
+- Require `tssae@^0.2.3` so rules can select TSDoc and JSDoc documentation on declarations and signatures and project declarations by `DeclarationRef`. The engine now recognizes visible external declarations when resolving calls and uses the implementation project to resolve imports across package boundaries.
+- Show diagnostics first in `verule check` and summarize analysis gaps by kind. Use `--show-gaps` for the full list, `--at` for gaps affecting one location, or `--output json` for the complete report and project scope.
 
 ## 0.2.1
 
